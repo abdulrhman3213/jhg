@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Control Dashboard</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#4caf50">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e2f;
+            --text-color: #e0e0e0;
+            --primary-color: #4caf50;
+            --danger-color: #f44336;
+            --accent-color: #2196f3;
+            --custom-color: #9c27b0;
+            --pink-accent: #e91e63;
+            --border-radius: 8px;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: var(--surface-color);
+            padding: 20px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        h1, h2, h3 { margin-top: 0; color: #fff; }
+
+        /* Header / Clock */
+        .header { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+        .clock { font-size: 2.5rem; font-weight: bold; color: var(--accent-color); }
+        .date { font-size: 1.2rem; color: #aaa; }
+
+        /* Forms & Inputs */
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        select, input[type="number"], input[type="text"], textarea {
+            width: 100%; padding: 10px; margin-bottom: 15px;
+            background-color: #2c2c3e; border: 1px solid #444;
+            color: #fff; border-radius: 4px; box-sizing: border-box; font-family: inherit;
+        }
+        select:focus, input:focus, textarea:focus { outline: none; border-color: var(--primary-color); }
+
+        /* Buttons */
+        .btn-group { display: flex; gap: 10px; }
+        button {
+            flex: 1; padding: 10px 15px; border: none; border-radius: 4px;
+            font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.3s;
+        }
+        .btn-start { background-color: var(--primary-color); color: #fff; }
+        .btn-start:hover { background-color: #45a049; }
+        .btn-stop { background-color: var(--danger-color); color: #fff; }
+        .btn-stop:hover { background-color: #d32f2f; }
+        .btn-add { background-color: var(--accent-color); color: #fff; }
+        .btn-add:hover { background-color: #1976d2; }
+        .btn-custom { background-color: var(--custom-color); color: #fff; }
+        .btn-custom:hover { background-color: #7b1fa2; }
+        .btn-close-modal { background-color: #555; color: #fff; margin-top: 20px; }
+        .btn-close-modal:hover { background-color: #777; }
+
+        /* Timer Display */
+        .timer-display {
+            font-size: 3rem; text-align: center; margin: 20px 0;
+            font-family: monospace; color: var(--primary-color);
+        }
+
+        /* Report Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #333; }
+        th { background-color: #2c2c3e; }
+        tr:hover { background-color: #2a2a3c; }
+        
+        .row-pink td {
+            background-color: rgba(233, 30, 99, 0.2); 
+            color: #ff80ab; 
+            border-bottom: 1px solid rgba(233, 30, 99, 0.4);
+            font-weight: bold;
+        }
+
+        /* History & Stats */
+        .grand-total {
+            font-size: 2.5rem; text-align: center; color: var(--accent-color);
+            margin: 10px 0 20px 0; font-weight: bold;
+        }
+
+        /* Full Calendar UI */
+        .calendar-controls {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 15px; background-color: #2c2c3e; padding: 10px; border-radius: var(--border-radius);
+        }
+        .calendar-controls button { flex: none; width: auto; background-color: #444; }
+        .calendar-controls button:hover { background-color: #555; }
+        .calendar-month-title { font-size: 1.5rem; font-weight: bold; color: #fff; margin: 0; }
+
+        .calendar-grid {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: 10px;
+        }
+        .calendar-cell {
+            padding: 10px; border-radius: 6px; text-align: center; color: #fff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8); display: flex; flex-direction: column;
+            justify-content: center; min-height: 60px; border: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer; transition: transform 0.2s;
+        }
+        .calendar-cell:hover { transform: scale(1.05); border-color: #fff; }
+        .cal-day { font-size: 1.1rem; font-weight: bold; margin-bottom: 5px; }
+        .cal-time { font-size: 0.85rem; }
+        
+        .cal-header {
+            display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px;
+            text-align: center; font-weight: bold; color: #aaa; margin-bottom: 5px;
+        }
+
+        /* Overlays (Alarm & Daily Report) */
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.95); z-index: 9999; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center;
+            padding: 20px; box-sizing: border-box;
+        }
+        .modal-box {
+            background-color: var(--surface-color); padding: 30px; border-radius: var(--border-radius);
+            max-width: 600px; width: 100%; box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            max-height: 90vh; overflow-y: auto;
+        }
+        
+        #alarm-overlay h1 {
+            color: var(--danger-color); font-size: 4rem; margin-bottom: 10px;
+            animation: blink 1s infinite;
+        }
+        #alarm-overlay p { color: #fff; font-size: 1.5rem; margin-bottom: 40px; }
+        .btn-stop-alarm {
+            background-color: var(--danger-color); color: #fff; padding: 20px 40px;
+            font-size: 2rem; border: 3px solid #fff; border-radius: 12px;
+            cursor: pointer; box-shadow: 0 0 20px rgba(244, 67, 54, 0.6);
+        }
+        .btn-stop-alarm:hover { background-color: #d32f2f; transform: scale(1.05); }
+
+        @keyframes blink {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        @media(min-width: 768px) {
+            .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div class="grid-2">
+        <div class="card header">
+            <div class="date" id="current-date">Loading...</div>
+            <div class="clock" id="current-time">00:00:00</div>
+        </div>
+
+        <div class="card">
+            <h2>Workspace Status</h2>
+            <div id="study-zone-status" style="font-size: 1.1rem; margin-bottom: 5px;"><strong>Status:</strong> <span style="color: #f44336;">🔴 Offline</span></div>
+            <div id="last-active-time" style="color: #aaa; font-size: 0.9rem; margin-bottom: 15px;">Last active: Never</div>
+            <button id="toggle-zone-btn" class="btn-start" style="width: 100%; padding: 15px; font-size: 1.1rem;" onclick="toggleStudyZone()">Enter Study Zone</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Today's Notes & Journal</h2>
+        <textarea id="daily-notes" rows="3" placeholder="Write your general notes, clinical reflections, or thoughts here. They will be saved to today's date..."></textarea>
+        <button class="btn-add" style="width: 100%;" onclick="saveNotes()">Save Notes</button>
+    </div>
+
+    <div class="card">
+        <h2>All-Time Mission Stats</h2>
+        <div class="grand-total" id="grand-total-display">0h 0m</div>
+        
+        <div class="calendar-controls">
+            <button onclick="prevMonth()">&#8592; Prev</button>
+            <h3 class="calendar-month-title" id="calendar-month-year">Month Year</h3>
+            <button onclick="nextMonth()">Next &#8594;</button>
+        </div>
+
+        <p style="font-size: 0.85rem; color: #ddd; text-align: center; margin-top: 0; background: #2c2c3e; padding: 10px; border-radius: 8px;">
+            <strong>Colors based ONLY on Core Studies (USMLE, UWorld, College, Anki):</strong><br><br>
+            <span style="color:#f44336; text-shadow:none;">■ 0h</span> &nbsp; 
+            <span style="color:#ff9800; text-shadow:none;">■ ≤ 2h</span> &nbsp; 
+            <span style="color:#fbc02d; text-shadow:none;">■ ≤ 4h</span> &nbsp; 
+            <span style="color:#4caf50; text-shadow:none;">■ ≤ 6h (Green)</span> &nbsp; 
+            <span style="color:#2196f3; text-shadow:none;">■ ≤ 8h (Blue)</span> &nbsp;
+            <span style="color:#9c27b0; text-shadow:none;">■ > 8h</span>
+        </p>
+        
+        <div class="cal-header">
+            <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
+        </div>
+        <div class="calendar-grid" id="calendar-grid">
+            </div>
+        <div style="text-align: center; margin-top: 10px;">
+            <button onclick="goToCurrentMonth()" style="background-color: var(--accent-color); padding: 5px 15px; font-size: 0.9rem; width: auto;">Back to Current Month</button>
+        </div>
+        <p style="text-align: center; font-size: 0.85rem; color: #aaa; margin-top: 10px;">(Click any day to view its detailed report and notes)</p>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <h2>Work Block Timer</h2>
+            <label for="timer-category">Block Category</label>
+            <select id="timer-category">
+                <option value="USMLE">USMLE (1000+ hrs)</option>
+                <option value="UWorld">UWorld (~300+ hrs/pass)</option>
+                <option value="College">College (Ongoing)</option>
+                <option value="Anki">Anki (Daily routine)</option>
+                <option value="Medical Teaching Projects">Medical Teaching Projects (~50-100 hrs/project)</option>
+                <option value="Clinical Data Analysis">Clinical Data Analysis - SPSS/R/Python (~100-200 hrs)</option>
+                <option value="Medical Writing">Medical Writing (~50-100 hrs)</option>
+                <option value="US Healthcare System">US Healthcare System Basics (~20-40 hrs)</option>
+                <option value="Communication & Speaking">Communication & Public Speaking (~100 hrs)</option>
+                <option value="Personal Branding">Personal Branding & Networking (Ongoing)</option>
+                <option value="Research">Research (~200 hrs/project)</option>
+                <option value="Language Learning">Language Learning (~600+ hrs)</option>
+                <option value="Programming">Programming (~300+ hrs)</option>
+                <option value="Freelancing">Freelancing/Online Income (~100+ hrs to start)</option>
+                <option value="New Skills">New Skills (Variable)</option>
+                <option value="Recovery">Recovery (Daily maintenance)</option>
+                <option value="Islamic Studies">Islamic Studies (Lifelong)</option>
+                <option value="Quran">Quran (Lifelong)</option>
+            </select>
+
+            <label for="timer-minutes">Duration (Minutes)</label>
+            <input type="number" id="timer-minutes" min="1" value="25">
+
+            <div class="timer-display" id="timer-display">25:00</div>
+
+            <div class="btn-group">
+                <button class="btn-start" id="start-btn" onclick="startTimer()">Start</button>
+                <button class="btn-stop" id="stop-btn" onclick="stopTimer()" disabled>Stop</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Manual Time Entry</h2>
+            <label for="manual-category">Block Category</label>
+            <select id="manual-category">
+                <option value="USMLE">USMLE (1000+ hrs)</option>
+                <option value="UWorld">UWorld (~300+ hrs/pass)</option>
+                <option value="College">College (Ongoing)</option>
+                <option value="Anki">Anki (Daily routine)</option>
+                <option value="Medical Teaching Projects">Medical Teaching Projects (~50-100 hrs/project)</option>
+                <option value="Clinical Data Analysis">Clinical Data Analysis - SPSS/R/Python (~100-200 hrs)</option>
+                <option value="Medical Writing">Medical Writing (~50-100 hrs)</option>
+                <option value="US Healthcare System">US Healthcare System Basics (~20-40 hrs)</option>
+                <option value="Communication & Speaking">Communication & Public Speaking (~100 hrs)</option>
+                <option value="Personal Branding">Personal Branding & Networking (Ongoing)</option>
+                <option value="Research">Research (~200 hrs/project)</option>
+                <option value="Language Learning">Language Learning (~600+ hrs)</option>
+                <option value="Programming">Programming (~300+ hrs)</option>
+                <option value="Freelancing">Freelancing/Online Income (~100+ hrs to start)</option>
+                <option value="New Skills">New Skills (Variable)</option>
+                <option value="Recovery">Recovery (Daily maintenance)</option>
+                <option value="Islamic Studies">Islamic Studies (Lifelong)</option>
+                <option value="Quran">Quran (Lifelong)</option>
+            </select>
+
+            <label for="manual-minutes">Time Spent (Minutes)</label>
+            <input type="number" id="manual-minutes" min="1" placeholder="e.g., 60">
+
+            <button class="btn-add" style="width: 100%;" onclick="addManualTime()">Add Time to Report</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Add Custom Category</h2>
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="new-category-name" placeholder="e.g., Gym, Surgery Rounds" style="margin-bottom: 0;">
+            <button class="btn-custom" onclick="addNewCategory()">Add Category</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Mission Detailed Report</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Today's Time</th>
+                    <th>All-Time Total</th>
+                </tr>
+            </thead>
+            <tbody id="report-body">
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<div id="alarm-overlay" class="modal-overlay">
+    <h1>TIME IS UP!</h1>
+    <p id="alarm-message">You have completed your block.</p>
+    <button class="btn-stop-alarm" onclick="dismissAlarm()">STOP ALARM & TAKE BREAK</button>
+</div>
+
+<div id="daily-report-overlay" class="modal-overlay">
+    <div class="modal-box">
+        <h2 id="daily-report-title" style="margin-top: 0;">Report for Day</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Time Spent</th>
+                </tr>
+            </thead>
+            <tbody id="daily-report-body">
+                </tbody>
+        </table>
+        
+        <h3 style="margin-top: 25px; margin-bottom: 10px; color: var(--accent-color); text-align: left;">Daily Notes:</h3>
+        <div id="modal-notes-display" style="text-align: left; background: #2c2c3e; padding: 15px; border-radius: 8px; white-space: pre-wrap; font-size: 0.95rem; border: 1px solid #444;">No notes recorded for this day.</div>
+
+        <button class="btn-close-modal" style="width: 100%; padding: 15px; font-size: 1.2rem; font-weight: bold; border-radius: 8px; border: none; cursor: pointer;" onclick="closeDailyReport()">Close Report</button>
+    </div>
+</div>
+
+<script>
+    // 1. Live Clock Logic
+    function updateClock() {
+        const now = new Date();
+        const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        document.getElementById('current-date').textContent = now.toLocaleDateString('en-US', options);
+        document.getElementById('current-time').textContent = now.toLocaleTimeString('en-US', { hour12: true });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // 2. Data State setup
+    const defaultCategories = [
+        "USMLE", "UWorld", "College", "Anki", "Medical Teaching Projects", 
+        "Clinical Data Analysis", "Medical Writing", "US Healthcare System", 
+        "Communication & Speaking", "Personal Branding", "Research", 
+        "Language Learning", "Programming", "Freelancing", "New Skills", 
+        "Recovery", "Islamic Studies", "Quran"
+    ];
+    
+    const coreStudyCategories = ["USMLE", "UWorld", "College", "Anki"];
+
+    const getTodayKey = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const todayKey = getTodayKey();
+
+    // Load Timers, Notes, and Study Zone State
+    let allLogs = JSON.parse(localStorage.getItem('missionControlLogs')) || {};
+    let allNotes = JSON.parse(localStorage.getItem('missionControlNotes')) || {};
+    let studyZoneData = JSON.parse(localStorage.getItem('missionControlZone')) || { isActive: false, lastActive: null };
+
+    if (!allLogs[todayKey]) {
+        allLogs[todayKey] = {};
+        defaultCategories.forEach(cat => allLogs[todayKey][cat] = 0);
+    }
+    defaultCategories.forEach(cat => {
+        if (allLogs[todayKey][cat] === undefined) {
+            allLogs[todayKey][cat] = 0;
+        }
+    });
+
+    let timeData = allLogs[todayKey];
+    let currentDisplayDate = new Date();
+
+    // Initialize Notes Textarea
+    document.getElementById('daily-notes').value = allNotes[todayKey] || "";
+
+    // 3. Workspace Status Logic
+    function updateStudyZoneUI() {
+        const btn = document.getElementById('toggle-zone-btn');
+        const status = document.getElementById('study-zone-status');
+        const lastActive = document.getElementById('last-active-time');
+        
+        if (studyZoneData.isActive) {
+            status.innerHTML = `<strong>Status:</strong> <span style="color: #4caf50;">🟢 In Study Zone</span>`;
+            btn.textContent = "Exit Study Zone";
+            btn.className = "btn-stop";
+            lastActive.textContent = "You are currently active in your workspace.";
+        } else {
+            status.innerHTML = `<strong>Status:</strong> <span style="color: #f44336;">🔴 Offline</span>`;
+            btn.textContent = "Enter Study Zone";
+            btn.className = "btn-start";
+            if (studyZoneData.lastActive) {
+                const d = new Date(studyZoneData.lastActive);
+                lastActive.textContent = `Last active: ${d.toLocaleDateString()} at ${d.toLocaleTimeString()}`;
+            } else {
+                lastActive.textContent = `Last active: Never`;
+            }
+        }
+    }
+
+    function toggleStudyZone() {
+        if (studyZoneData.isActive) {
+            studyZoneData.isActive = false;
+            studyZoneData.lastActive = new Date().toISOString();
+        } else {
+            studyZoneData.isActive = true;
+        }
+        localStorage.setItem('missionControlZone', JSON.stringify(studyZoneData));
+        updateStudyZoneUI();
+    }
+    updateStudyZoneUI(); // Run on load
+
+    // 4. Save & Render Functions
+    function saveNotes() {
+        const notesText = document.getElementById('daily-notes').value;
+        allNotes[todayKey] = notesText;
+        localStorage.setItem('missionControlNotes', JSON.stringify(allNotes));
+        
+        // Brief visual feedback
+        const btn = document.querySelector('.card .btn-add[onclick="saveNotes()"]');
+        const originalText = btn.textContent;
+        btn.textContent = "Saved ✓";
+        btn.style.backgroundColor = "#4caf50";
+        setTimeout(() => {
+            btn.textContent = originalText;
+            btn.style.backgroundColor = "var(--accent-color)";
+        }, 2000);
+    }
+
+    function saveData() {
+        allLogs[todayKey] = timeData;
+        localStorage.setItem('missionControlLogs', JSON.stringify(allLogs));
+        renderReport();
+        renderCalendar();
+    }
+
+    function renderReport() {
+        const tbody = document.getElementById('report-body');
+        tbody.innerHTML = '';
+
+        let distinctCategories = new Set(defaultCategories);
+        for (const dateKey in allLogs) {
+            Object.keys(allLogs[dateKey]).forEach(cat => distinctCategories.add(cat));
+        }
+
+        distinctCategories.forEach(category => {
+            let todayMinutes = timeData[category] || 0;
+            let allTimeMinutes = 0;
+            for (const dateKey in allLogs) {
+                if (allLogs[dateKey][category]) {
+                    allTimeMinutes += allLogs[dateKey][category];
+                }
+            }
+
+            if (allTimeMinutes > 0 || defaultCategories.includes(category)) { 
+                const todayHours = Math.floor(todayMinutes / 60);
+                const todayMins = todayMinutes % 60;
+                const todayStr = todayHours > 0 ? `${todayHours}h ${todayMins}m` : `${todayMins}m`;
+
+                const totalHours = Math.floor(allTimeMinutes / 60);
+                const totalMins = allTimeMinutes % 60;
+                const totalStr = totalHours > 0 ? `${totalHours}h ${totalMins}m` : `${totalMins}m`;
+                
+                const tr = document.createElement('tr');
+                if (coreStudyCategories.some(c => category.includes(c))) {
+                    tr.className = "row-pink";
+                }
+                tr.innerHTML = `<td>${category}</td><td>${todayStr}</td><td>${totalStr}</td>`;
+                tbody.appendChild(tr);
+            }
+        });
+        
+        const timerSelect = document.getElementById('timer-category');
+        const manualSelect = document.getElementById('manual-category');
+        
+        distinctCategories.forEach(category => {
+            if (!defaultCategories.includes(category)) {
+                let exists = false;
+                for (let i = 0; i < timerSelect.options.length; i++) {
+                    if (timerSelect.options[i].value === category) exists = true;
+                }
+                if (!exists) {
+                    const opt1 = document.createElement('option');
+                    opt1.value = category; opt1.textContent = `${category} (Custom)`;
+                    timerSelect.appendChild(opt1);
+                    
+                    const opt2 = document.createElement('option');
+                    opt2.value = category; opt2.textContent = `${category} (Custom)`;
+                    manualSelect.appendChild(opt2);
+                }
+            }
+        });
+    }
+
+    function prevMonth() { currentDisplayDate.setMonth(currentDisplayDate.getMonth() - 1); renderCalendar(); }
+    function nextMonth() { currentDisplayDate.setMonth(currentDisplayDate.getMonth() + 1); renderCalendar(); }
+    function goToCurrentMonth() { currentDisplayDate = new Date(); renderCalendar(); }
+
+    function openDailyReport(dateStr) {
+        const modal = document.getElementById('daily-report-overlay');
+        const title = document.getElementById('daily-report-title');
+        const tbody = document.getElementById('daily-report-body');
+        const notesDisplay = document.getElementById('modal-notes-display');
+        
+        const displayDate = new Date(dateStr).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        title.textContent = `Mission Report: ${displayDate}`;
+        tbody.innerHTML = '';
+        
+        let hasData = false;
+        if(allLogs[dateStr]) {
+            for (const [cat, mins] of Object.entries(allLogs[dateStr])) {
+                if (mins > 0) {
+                    hasData = true;
+                    const h = Math.floor(mins/60);
+                    const m = mins%60;
+                    const timeStr = h > 0 ? `${h}h ${m}m` : `${m}m`;
+                    
+                    const tr = document.createElement('tr');
+                    if (coreStudyCategories.some(c => cat.includes(c))) {
+                        tr.className = "row-pink";
+                    }
+                    tr.innerHTML = `<td>${cat}</td><td>${timeStr}</td>`;
+                    tbody.appendChild(tr);
+                }
+            }
+        }
+        
+        if (!hasData) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align:center;">No data logged for this day.</td></tr>`;
+        }
+
+        // Display Notes for this day
+        if (allNotes[dateStr] && allNotes[dateStr].trim() !== "") {
+            notesDisplay.textContent = allNotes[dateStr];
+            notesDisplay.style.color = "#fff";
+            notesDisplay.style.fontStyle = "normal";
+        } else {
+            notesDisplay.textContent = "No notes recorded for this day.";
+            notesDisplay.style.color = "#888";
+            notesDisplay.style.fontStyle = "italic";
+        }
+        
+        modal.style.display = 'flex';
+    }
+
+    function closeDailyReport() {
+        document.getElementById('daily-report-overlay').style.display = 'none';
+    }
+
+    function renderCalendar() {
+        const calContainer = document.getElementById('calendar-grid');
+        const grandTotalDisplay = document.getElementById('grand-total-display');
+        const monthYearDisplay = document.getElementById('calendar-month-year');
+        calContainer.innerHTML = '';
+
+        let grandTotalMinutes = 0;
+        for (const dateKey in allLogs) {
+            let dailySum = Object.values(allLogs[dateKey]).reduce((a, b) => a + b, 0);
+            grandTotalMinutes += dailySum;
+        }
+        const totalHrs = Math.floor(grandTotalMinutes / 60);
+        const totalMins = grandTotalMinutes % 60;
+        grandTotalDisplay.textContent = `${totalHrs}h ${totalMins}m`;
+
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const year = currentDisplayDate.getFullYear();
+        const month = currentDisplayDate.getMonth();
+        monthYearDisplay.textContent = `${monthNames[month]} ${year}`;
+
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const firstDayOfWeek = new Date(year, month, 1).getDay(); 
+
+        for (let i = 0; i < firstDayOfWeek; i++) {
+            const emptyCell = document.createElement('div');
+            calContainer.appendChild(emptyCell);
+        }
+
+        for(let i=1; i<=daysInMonth; i++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            let dailyTotalMins = 0; 
+            let coreStudyMins = 0;  
+            
+            if(allLogs[dateStr]) {
+                for (const [cat, mins] of Object.entries(allLogs[dateStr])) {
+                    dailyTotalMins += mins;
+                    if (coreStudyCategories.some(c => cat.includes(c))) {
+                        coreStudyMins += mins;
+                    }
+                }
+            }
+            
+            // Fixed Color Scale: Green before Blue
+            let bgColor = '#f44336'; // Red (0h)
+            if (coreStudyMins > 0 && coreStudyMins <= 120) {
+                bgColor = '#ff9800'; // Orange <= 2h
+            } else if (coreStudyMins > 120 && coreStudyMins <= 240) {
+                bgColor = '#fbc02d'; // Yellow <= 4h
+            } else if (coreStudyMins > 240 && coreStudyMins <= 360) {
+                bgColor = '#4caf50'; // Green <= 6h
+            } else if (coreStudyMins > 360 && coreStudyMins <= 480) {
+                bgColor = '#2196f3'; // Blue <= 8h
+            } else if (coreStudyMins > 480) {
+                bgColor = '#9c27b0'; // Purple > 8h
+            }
+            
+            const cellDate = new Date(year, month, i);
+            const todayDate = new Date();
+            todayDate.setHours(0,0,0,0);
+            
+            if(cellDate > todayDate) {
+                bgColor = '#2c2c3e'; 
+            }
+
+            const hours = Math.floor(dailyTotalMins / 60);
+            const mins = dailyTotalMins % 60;
+            const timeStr = dailyTotalMins > 0 ? `${hours}h ${mins}m` : `0h`;
+            
+            const cell = document.createElement('div');
+            cell.className = 'calendar-cell';
+            cell.style.backgroundColor = bgColor;
+            cell.onclick = () => openDailyReport(dateStr); 
+            
+            // Show note indicator if notes exist
+            let noteIcon = "";
+            if (allNotes[dateStr] && allNotes[dateStr].trim() !== "") {
+                noteIcon = `<div style="font-size: 0.7rem; color: #fff; margin-top: 2px;">📝</div>`;
+            }
+
+            if(cellDate <= todayDate) {
+                cell.innerHTML = `<div class="cal-day">${i}</div><div class="cal-time">${timeStr}</div>${noteIcon}`;
+            } else {
+                cell.innerHTML = `<div class="cal-day" style="color:#666">${i}</div><div class="cal-time"></div>`;
+                cell.onclick = null; 
+                cell.style.cursor = 'default';
+            }
+            
+            if (dateStr === todayKey) {
+                cell.style.border = '3px solid #fff';
+                cell.style.boxShadow = '0 0 15px rgba(255, 255, 255, 0.8)';
+            }
+
+            calContainer.appendChild(cell);
+        }
+    }
+
+    renderReport();
+    renderCalendar();
+
+    // 5. Input Functions
+    function addManualTime() {
+        const category = document.getElementById('manual-category').value;
+        const minutes = parseInt(document.getElementById('manual-minutes').value);
+        
+        if (!isNaN(minutes) && minutes > 0) {
+            timeData[category] = (timeData[category] || 0) + minutes;
+            saveData();
+            document.getElementById('manual-minutes').value = '';
+        }
+    }
+
+    function logTimerTime(category, minutes) {
+        timeData[category] = (timeData[category] || 0) + minutes;
+        saveData();
+    }
+
+    function addNewCategory() {
+        const inputField = document.getElementById('new-category-name');
+        const newCategory = inputField.value.trim();
+
+        if (newCategory === "") return;
+        if (timeData.hasOwnProperty(newCategory)) {
+            alert("This category already exists!");
+            return;
+        }
+
+        timeData[newCategory] = 0;
+        saveData(); 
+
+        document.getElementById('timer-category').value = newCategory;
+        document.getElementById('manual-category').value = newCategory;
+        inputField.value = '';
+    }
+
+    // 6. Timer & Continuous Alarm Logic
+    let countdownInterval;
+    let secondsRemaining = 0;
+    let initialMinutes = 0;
+    let currentCategory = "";
+    
+    let alarmIntervalId = null;
+    let audioCtx = null;
+
+    const timerDisplay = document.getElementById('timer-display');
+    const startBtn = document.getElementById('start-btn');
+    const stopBtn = document.getElementById('stop-btn');
+    const alarmOverlay = document.getElementById('alarm-overlay');
+    const alarmMessage = document.getElementById('alarm-message');
+
+    function updateTimerDisplay() {
+        const mins = Math.floor(secondsRemaining / 60);
+        const secs = secondsRemaining % 60;
+        timerDisplay.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+
+    function startContinuousAlarm() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        
+        alarmOverlay.style.display = 'flex'; 
+        alarmMessage.textContent = `Logged ${initialMinutes} minutes for ${currentCategory}.`;
+
+        alarmIntervalId = setInterval(() => {
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'square'; 
+            oscillator.frequency.setValueAtTime(880, audioCtx.currentTime); 
+            
+            gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            
+            oscillator.start();
+            gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }, 1000);
+    }
+
+    function dismissAlarm() {
+        if (alarmIntervalId !== null) {
+            clearInterval(alarmIntervalId);
+            alarmIntervalId = null;
+        }
+        alarmOverlay.style.display = 'none'; 
+        logTimerTime(currentCategory, initialMinutes);
+        resetTimerUI();
+    }
+
+    function startTimer() {
+        const inputMinutes = parseInt(document.getElementById('timer-minutes').value);
+        currentCategory = document.getElementById('timer-category').value;
+
+        if (isNaN(inputMinutes) || inputMinutes <= 0) return;
+
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        initialMinutes = inputMinutes;
+        secondsRemaining = inputMinutes * 60;
+        updateTimerDisplay();
+
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+        document.getElementById('timer-minutes').disabled = true;
+        document.getElementById('timer-category').disabled = true;
+
+        countdownInterval = setInterval(() => {
+            secondsRemaining--;
+            updateTimerDisplay();
+
+            if (secondsRemaining <= 0) {
+                clearInterval(countdownInterval);
+                startContinuousAlarm(); 
+            }
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(countdownInterval);
+        resetTimerUI();
+        timerDisplay.textContent = "Stopped";
+    }
+
+    function resetTimerUI() {
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        document.getElementById('timer-minutes').disabled = false;
+        document.getElementById('timer-category').disabled = false;
+    }
+
+    document.getElementById('timer-minutes').addEventListener('input', function() {
+        if(!startBtn.disabled) {
+            let val = parseInt(this.value);
+            if(isNaN(val) || val < 0) val = 0;
+            timerDisplay.textContent = `${val.toString().padStart(2, '0')}:00`;
+        }
+    });
+
+    document.getElementById('new-category-name').addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') addNewCategory();
+    });
+</script>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+            navigator.serviceWorker.register('./sw.js')
+                .then(registration => {
+                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
+                }, err => {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+        });
+    }
+</script>
+
+</body>
+</html>
